@@ -13,10 +13,15 @@ def create_folder(path):
     path.parent.mkdir(parents=True, exist_ok=True)
 
 
+# overpass-api.de answers 406 to the default python-requests client name
+OVERPASS_USER_AGENT = "giessdenkiez-de-osm-pumpen-harvester (https://github.com/technologiestiftung/giessdenkiez-de-osm-pumpen-harvester)"
+
+
 def get_raw_data(query):
     """Get raw text data of pumps from Overpass API."""
     url = "http://overpass-api.de/api/interpreter?data=" + urllib.parse.quote_plus(query)
-    response = requests.get(url)
+    response = requests.get(url, headers={"User-Agent": OVERPASS_USER_AGENT})
+    response.raise_for_status()
     return response
 
 
