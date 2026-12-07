@@ -6,6 +6,7 @@ This is a Docker based GitHub Action to aggregate pumps data from OpenStreetMap 
 
 The aggregated data is used to provide locations and information about the street pumps in the frontend of [Gieß den Kiez](https://github.com/technologiestiftung/giessdenkiez-de).
 The [Overpass API](http://overpass-api.de) for OSM is used to retrieve the data, by fetching all nodes with tag `"man_made"="water_well"` and `"description"="Berliner Straßenbrunnen"`.
+Requests go to the public Overpass server of [dresel.systems](https://ovp.dresel.systems), which covers Europe only.
 
 The corresponding query is defined in the script [fetch.py](/fetch.py). It can be overriden by providing a custom overpass query statement.
 

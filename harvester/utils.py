@@ -1,5 +1,7 @@
 import json
 import os
+import re
+import time
 
 import pandas as pd
 import geopandas as gp
@@ -13,16 +15,38 @@ def create_folder(path):
     path.parent.mkdir(parents=True, exist_ok=True)
 
 
-# overpass-api.de answers 406 to the default python-requests client name
-OVERPASS_USER_AGENT = "giessdenkiez-de-osm-pumpen-harvester (https://github.com/technologiestiftung/giessdenkiez-de-osm-pumpen-harvester)"
+# Covers Europe only; overpass-api.de refuses many requests from Github's runners
+OVERPASS_INTERPRETER_URL = "https://ovp.dresel.systems/api/interpreter"
+# Public Overpass servers ask for a client name that identifies the app
+OVERPASS_USER_AGENT = (
+    "giessdenkiez-de-osm-pumpen-harvester"
+    " (https://github.com/technologiestiftung/giessdenkiez-de-osm-pumpen-harvester)"
+)
+OVERPASS_ATTEMPTS = 3
+# The server refuses an identical query for about three minutes after answering it
+OVERPASS_RETRY_WAIT_SECONDS = 100
+
+
+def request_overpass_data(url):
+    response = requests.get(url, headers={"User-Agent": OVERPASS_USER_AGENT})
+    response.raise_for_status()
+    # Overpass servers report their own errors as HTTP 200 with an HTML page
+    if "json" not in response.headers.get("Content-Type", ""):
+        error_page_text = " ".join(re.sub(r"<[^>]+>", " ", response.text).split())
+        raise requests.RequestException("Overpass sent an error page: " + error_page_text)
+    return response
 
 
 def get_raw_data(query):
     """Get raw text data of pumps from Overpass API."""
-    url = "http://overpass-api.de/api/interpreter?data=" + urllib.parse.quote_plus(query)
-    response = requests.get(url, headers={"User-Agent": OVERPASS_USER_AGENT})
-    response.raise_for_status()
-    return response
+    url = OVERPASS_INTERPRETER_URL + "?data=" + urllib.parse.quote_plus(query)
+    for _ in range(OVERPASS_ATTEMPTS - 1):
+        try:
+            return request_overpass_data(url)
+        except requests.RequestException as refusal:
+            print(f"Overpass sent no data, retrying in {OVERPASS_RETRY_WAIT_SECONDS} seconds: {refusal}")
+            time.sleep(OVERPASS_RETRY_WAIT_SECONDS)
+    return request_overpass_data(url)
 
 
 def write_df_to_json(cleaned_gdf, outpath):
